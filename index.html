@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Crypto Dashboard</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+
+body{
+margin:0;
+font-family:Arial;
+background:#0f172a;
+color:white;
+}
+
+/* LOGIN PAGE */
+
+.login{
+display:flex;
+justify-content:center;
+align-items:center;
+height:100vh;
+}
+
+.box{
+background:#1e293b;
+padding:30px;
+border-radius:10px;
+text-align:center;
+}
+
+input{
+display:block;
+margin:10px auto;
+padding:8px;
+width:200px;
+}
+
+button{
+padding:8px 15px;
+cursor:pointer;
+margin:5px;
+}
+
+/* DASHBOARD */
+
+header{
+display:flex;
+justify-content:space-between;
+align-items:center;
+padding:15px 30px;
+background:#1e293b;
+}
+
+.search-section{
+text-align:center;
+margin:20px;
+}
+
+table{
+width:90%;
+margin:auto;
+border-collapse:collapse;
+background:#1e293b;
+}
+
+th,td{
+padding:12px;
+text-align:center;
+}
+
+th{
+background:#334155;
+}
+
+tr:hover{
+background:#475569;
+cursor:pointer;
+}
+
+.green{
+color:#22c55e;
+}
+
+.red{
+color:#ef4444;
+}
+
+.chart-section{
+width:80%;
+margin:40px auto;
+}
+
+footer{
+text-align:center;
+padding:15px;
+background:#1e293b;
+margin-top:30px;
+}
+
+.light{
+background:#f1f5f9;
+color:black;
+}
+
+.light table{
+background:white;
+color:black;
+}
+
+.light header,
+.light footer{
+background:#e2e8f0;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<!-- LOGIN PAGE -->
+
+<div id="loginPage" class="login">
+<div class="box">
+<h2>Login / Signup</h2>
+
+<input type="text" id="username" placeholder="Username">
+<input type="password" id="password" placeholder="Password">
+
+<button onclick="signup()">Signup</button>
+<button onclick="login()">Login</button>
+
+<p id="msg"></p>
+</div>
+</div>
+
+
+<!-- DASHBOARD -->
+
+<div id="dashboard" style="display:none">
+
+<header>
+<h1>Crypto Market Dashboard</h1>
+
+<div>
+<button id="themeToggle">Toggle Theme</button>
+<button onclick="fakePayment()">Buy Premium ₹500</button>
+</div>
+
+</header>
+
+<section class="search-section">
+<input type="text" id="search" placeholder="Search coin...">
+</section>
+
+<section>
+<table>
+<thead>
+<tr>
+<th>Coin</th>
+<th>Price (USD)</th>
+<th>24h Change</th>
+<th>Market Cap</th>
+</tr>
+</thead>
+<tbody id="cryptoTable"></tbody>
+</table>
+</section>
+
+<section class="chart-section">
+<h2 id="chartTitle">Select a Coin to View Chart</h2>
+<canvas id="priceChart"></canvas>
+</section>
+
+<footer>
+<p>Mini Project - Crypto Dashboard</p>
+</footer>
+
+</div>
+
+
+<script>
+
+/* LOGIN SYSTEM */
+
+function signup(){
+let users=JSON.parse(localStorage.getItem("users"))||[]
+
+let username=document.getElementById("username").value
+let password=document.getElementById("password").value
+
+let exist=users.find(u=>u.username===username)
+
+if(exist){
+document.getElementById("msg").innerText="User already exists"
+return
+}
+
+users.push({username,password})
+localStorage.setItem("users",JSON.stringify(users))
+
+document.getElementById("msg").innerText="Signup successful"
+}
+
+function login(){
+let users=JSON.parse(localStorage.getItem("users"))||[]
+
+let username=document.getElementById("username").value
+let password=document.getElementById("password").value
+
+let user=users.find(
+u=>u.username===username && u.password===password
+)
+
+if(user){
+document.getElementById("loginPage").style.display="none"
+document.getElementById("dashboard").style.display="block"
+loadDashboard()
+}
+else{
+document.getElementById("msg").innerText="Invalid Login"
+}
+}
+
+
+/* DUMMY PAYMENT */
+
+function fakePayment(){
+
+let confirmPay = confirm("Proceed to pay ₹500 for Premium?")
+
+if(confirmPay){
+setTimeout(()=>{
+alert("✅ Payment Successful!")
+localStorage.setItem("premium","true")
+},1000)
+}
+
+}
+
+
+/* DASHBOARD */
+
+function loadDashboard(){
+
+const tableBody=document.getElementById("cryptoTable")
+const searchInput=document.getElementById("search")
+const themeToggle=document.getElementById("themeToggle")
+
+let cryptoData=[]
+
+if(localStorage.getItem("premium")==="true"){
+alert("🌟 You are a Premium User")
+}
+
+fetch("https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=20&page=1&sparkline=false")
+.then(res=>res.json())
+.then(data=>{
+cryptoData=data
+displayCoins(data)
+})
+
+function displayCoins(data){
+tableBody.innerHTML=""
+
+data.forEach(coin=>{
+const row=document.createElement("tr")
+
+row.innerHTML=`
+<td>
+<img src="${coin.image}" width="20">
+${coin.name}
+</td>
+
+<td>$${coin.current_price.toLocaleString()}</td>
+
+<td class="${coin.price_change_percentage_24h>=0?'green':'red'}">
+${coin.price_change_percentage_24h.toFixed(2)}%
+</td>
+
+<td>$${coin.market_cap.toLocaleString()}</td>
+`
+
+// CLICK → LOAD CHART
+row.addEventListener("click", ()=>{
+loadCoinChart(coin.id, coin.name)
+})
+
+tableBody.appendChild(row)
+})
+}
+
+searchInput.addEventListener("keyup",()=>{
+const value=searchInput.value.toLowerCase()
+
+const filtered=cryptoData.filter(coin=>
+coin.name.toLowerCase().includes(value)
+)
+
+displayCoins(filtered)
+})
+
+themeToggle.addEventListener("click",()=>{
+document.body.classList.toggle("light")
+})
+
+}
+
+
+/* DYNAMIC CHART */
+
+let chartInstance = null
+
+function loadCoinChart(coinId, coinName){
+
+document.getElementById("chartTitle").innerText = coinName + " 7-Day Price Chart"
+
+fetch(`https://api.coingecko.com/api/v3/coins/${coinId}/market_chart?vs_currency=usd&days=7`)
+.then(res=>res.json())
+.then(data=>{
+
+const prices=data.prices.map(item=>item[1])
+const labels=data.prices.map(item=>
+new Date(item[0]).toLocaleDateString()
+)
+
+const ctx=document.getElementById("priceChart").getContext("2d")
+
+if(chartInstance){
+chartInstance.destroy()
+}
+
+chartInstance = new Chart(ctx,{
+type:"line",
+data:{
+labels:labels,
+datasets:[{
+label: coinName + " Price (USD)",
+data:prices,
+borderColor:"#22c55e",
+backgroundColor:"rgba(34,197,94,0.2)",
+fill:true
+}]
+},
+options:{
+responsive:true
+}
+})
+
+})
+
+}
+
+</script>
+
+</body>
+</html>
